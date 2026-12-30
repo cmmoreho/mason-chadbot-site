@@ -228,7 +228,13 @@ h3{margin:0;font-size:23px;line-height:1.2}
     } catch {}
     sent.className = ok ? 'ok' : 'bad';
     sent.textContent = ok ? "Got it. I'll get back to you within 1 business day." : "That didn't send. Please call or text (863) 333-5282 or email hello@getchadbot.com.";
-    if (ok) form.reset();
+    if (ok) {
+      form.reset();
+      const pick = document.createElement('a');
+      pick.href = 'https://calendar.app.google/ynYsmyRLQBkYhdkXA'; pick.target = '_blank'; pick.rel = 'noopener';
+      pick.textContent = 'Pick a time for your free 20 minute call';
+      sent.append(document.createElement('br'), pick);
+    }
     send.disabled = false;
   });
   const said = document.getElementById('said');
