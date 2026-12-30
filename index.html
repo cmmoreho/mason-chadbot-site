@@ -81,6 +81,7 @@ td,thead th+th{text-align:right;white-space:nowrap;padding-right:0;padding-left:
 form{border:3px solid var(--ink);padding:clamp(16px,2.4vw,30px)}
 form label{display:block;font-weight:700;margin-bottom:4px}
 form input,form textarea{display:block;width:100%;min-height:48px;margin-bottom:16px;padding:10px 12px;border:2px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);font:inherit}
+#reach-bad{margin:-8px 0 16px;font-weight:700}#check{margin-top:16px;padding:14px;border:3px solid var(--coral)}#check[hidden],#reach-bad[hidden],#send[hidden]{display:none}#check p{margin:0 0 12px;overflow-wrap:anywhere}
 form textarea{resize:vertical}input:focus-visible,textarea:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 #send:disabled{opacity:.6;cursor:default}
@@ -263,10 +264,15 @@ h3{margin:0;font-size:23px;line-height:1.2}
   </div>
   <form id="ask" method="post" action="https://mason-leads.getchadbot.com/contact">
     <label for="f-name">Name</label><input id="f-name" name="name" maxlength="60" autocomplete="name" required>
-    <label for="f-reach">Phone or email</label><input id="f-reach" name="reach" maxlength="120" required>
+    <label for="f-reach">Phone or email</label><input id="f-reach" name="reach" maxlength="120" aria-describedby="reach-bad" required>
+    <p id="reach-bad" role="alert" hidden></p>
     <label for="f-msg">Message</label><textarea id="f-msg" name="message" rows="4" maxlength="2000"></textarea>
     <div class="trap" aria-hidden="true"><label for="f-x">Leave this empty</label><input id="f-x" name="mason_extra" tabindex="-1" autocomplete="off"></div>
     <button class="btn" id="send" type="submit">Ask for a free assessment</button>
+    <div id="check" role="group" aria-labelledby="check-q" hidden>
+      <p id="check-q">Is this email right?<br><b id="check-at"></b></p>
+      <button class="btn" id="check-yes" type="button">Yes, send it</button> <button class="btn" id="check-no" type="button">Fix it</button>
+    </div>
     <p id="sent" role="status"></p>
     <p class="note">We don't sell your information or send spam.</p>
   </form>
@@ -305,8 +311,33 @@ h3{margin:0;font-size:23px;line-height:1.2}
   place();
   // Contact form: sends in the background and says plainly whether it worked. A failed send keeps what was typed.
   const form = document.getElementById('ask'), send = document.getElementById('send'), sent = document.getElementById('sent');
+  // Typo check: a broken address is stopped, and a good-looking one is shown back before it sends.
+  const reach = document.getElementById('f-reach'), bad = document.getElementById('reach-bad'), check = document.getElementById('check');
+  const near = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmal.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.con': 'gmail.com', 'yaho.com': 'yahoo.com', 'yahooo.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'hotmial.com': 'hotmail.com', 'hotmail.con': 'hotmail.com', 'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com' };
+  const problem = v => {
+    if (!v.includes('@')) return v.replace(/\D/g, '').length < 7 ? 'Please enter a full phone number or email address.' : '';
+    if (!/^[^\s<>"(),;:@]+@[^\s<>"(),;:@.]+(\.[^\s<>"(),;:@.]+)*\.[a-z]{2,}$/i.test(v)) return 'That email looks incomplete. Please check it.';
+    const at = v.split('@')[1].toLowerCase();
+    return Object.hasOwn(near, at) ? 'Did you mean @' + near[at] + '? Please check the email.' : '';
+  };
+  const clear = () => { bad.hidden = check.hidden = true; send.hidden = false; reach.removeAttribute('aria-invalid'); };
+  let sure = false;
+  reach.addEventListener('input', clear);
+  document.getElementById('check-yes').addEventListener('click', () => { sure = true; form.requestSubmit(); sure = false; });
+  document.getElementById('check-no').addEventListener('click', () => { clear(); reach.focus(); });
   form.addEventListener('submit', async e => {
     e.preventDefault();
+    if (send.disabled) return;
+    const typed = reach.value.trim(), wrong = problem(typed);
+    if (wrong) { clear(); bad.textContent = wrong; bad.hidden = false; reach.setAttribute('aria-invalid', 'true'); reach.focus(); return; }
+    if (typed.includes('@') && !sure) {
+      sent.textContent = ''; sent.className = '';
+      document.getElementById('check-at').textContent = typed;
+      check.hidden = false; send.hidden = true;
+      document.getElementById('check-yes').focus();
+      return;
+    }
+    clear();
     send.disabled = true; sent.className = ''; sent.textContent = 'Sending';
     let ok = false;
     try {
